@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Estación Meteorológica</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #34d399;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'Space Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .logo svg { width: 32px; height: 32px; }
+
+  .logo h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  .logo span {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+
+  .estado-conexion {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulso 2s infinite;
+  }
+
+  @keyframes pulso {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ── Main Layout ── */
+  main {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 2rem;
+  }
+
+  .timestamp {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 1.5rem;
+  }
+
+  .timestamp span { color: var(--accent); }
+
+  /* ── Grid de tarjetas ── */
+  .grid-sensores {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .card:hover { border-color: var(--accent); }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent-card, var(--accent));
+  }
+
+  .card.temp { --accent-card: #f97316; }
+  .card.hum  { --accent-card: #38bdf8; }
+  .card.pres { --accent-card: #818cf8; }
+  .card.lux  { --accent-card: #fbbf24; }
+  .card.gas  { --accent-card: var(--estado-color, #34d399); }
+  .card.lluv { --accent-card: var(--estado-color2, #38bdf8); }
+
+  .card-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .card-valor {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .card-unidad {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.25rem;
+  }
+
+  .card-badge {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 99px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: capitalize;
+    background: color-mix(in srgb, var(--badge-color, var(--green)) 15%, transparent);
+    color: var(--badge-color, var(--green));
+    border: 1px solid color-mix(in srgb, var(--badge-color, var(--green)) 30%, transparent);
+  }
+
+  /* ── Colores por estado ── */
+  .estado-limpio    { --badge-color: #34d399; }
+  .estado-precaucion { --badge-color: #fbbf24; }
+  .estado-contaminado { --badge-color: #f87171; }
+  .estado-seco      { --badge-color: #94a3b8; }
+  .estado-llovizna  { --badge-color: #38bdf8; }
+  .estado-lluvia    { --badge-color: #818cf8; }
+  .estado-aguacero  { --badge-color: #6366f1; }
+  .estado-tormenta  { --badge-color: #f87171; }
+
+  /* ── Gráficas ── */
+  .grid-graficas {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .chart-card h3 {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+
+  /* ── Tabla historial ── */
+  .tabla-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .tabla-header {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .tabla-header h2 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .tabla-header span {
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+
+  thead th {
+    background: var(--surface2);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  tbody tr {
+    border-top: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: var(--surface2); }
+
+  tbody td {
+    padding: 0.7rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--text);
+  }
+
+  .badge-tabla {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 99px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    main { padding: 1rem; }
+    .grid-graficas { grid-template-columns: 1fr; }
+    .grid-sensores { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (max-width: 480px) {
+    .grid-sensores { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="16" cy="16" r="15" stroke="#38bdf8" stroke-width="1.5"/>
+      <path d="M16 6 L16 11 M16 21 L16 26 M6 16 L11 16 M21 16 L26 16" stroke="#38bdf8" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="16" cy="16" r="4" fill="#38bdf8" fill-opacity="0.2" stroke="#38bdf8" stroke-width="1.5"/>
+      <path d="M12 20 Q14 24 16 26 Q18 24 20 20" stroke="#818cf8" stroke-width="1.2" fill="none"/>
+    </svg>
+    <h1>Estación Meteorológica
+      <span>ESTACION-33C7D · LOCAL + FIREBASE</span>
+    </h1>
+  </div>
+  <div class="estado-conexion">
+    <div class="dot"></div>
+    Actualizando cada 10s
+  </div>
+</header>
+
+<main>
+
+  {% if ultima %}
+  <p class="timestamp">
+    Última lectura: <span>{{ ultima.timestamp|date:"d/m/Y H:i:s" }}</span>
+  </p>
+
+  <!-- ── Tarjetas de sensores ── -->
+  <div class="grid-sensores">
+
+    <!-- Temperatura -->
+    <div class="card temp">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+        Temperatura
+      </div>
+      <div class="card-valor">{{ ultima.temperatura|default:"--" }}</div>
+      <div class="card-unidad">°C · DHT11</div>
+    </div>
+
+    <!-- Humedad -->
+    <div class="card hum">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+        Humedad
+      </div>
+      <div class="card-valor">{{ ultima.humedad|default:"--" }}</div>
+      <div class="card-unidad">% · DHT11</div>
+    </div>
+
+    <!-- Presión -->
+    <div class="card pres">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        Presión Local
+      </div>
+      <div class="card-valor" style="font-size:1.5rem">{{ ultima.presion_local|default:"--" }}</div>
+      <div class="card-unidad">hPa · BMP180</div>
+    </div>
+
+    <!-- Presión nivel mar -->
+    <div class="card pres">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        Presión N. Mar
+      </div>
+      <div class="card-valor" style="font-size:1.5rem">{{ ultima.presion_nivel_mar|default:"--" }}</div>
+      <div class="card-unidad">hPa · BMP180</div>
+    </div>
+
+    <!-- Luminosidad -->
+    <div class="card lux">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+        Luminosidad
+      </div>
+      <div class="card-valor" style="font-size:1.5rem">{{ ultima.luminosidad|default:"--" }}</div>
+      <div class="card-unidad">lux · BH1750</div>
+    </div>
+
+    <!-- Gas -->
+    <div class="card gas">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></svg>
+        Calidad Aire
+      </div>
+      <div class="card-valor">{{ ultima.porcentaje_gas|default:"--" }}</div>
+      <div class="card-unidad">% gas · MQ-2</div>
+      {% if ultima.estado_aire %}
+      <div class="card-badge estado-{{ ultima.estado_aire }}">{{ ultima.estado_aire }}</div>
+      {% endif %}
+    </div>
+
+    <!-- Lluvia -->
+    <div class="card lluv">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><line x1="16" y1="13" x2="16" y2="21"/><line x1="8" y1="13" x2="8" y2="21"/><line x1="12" y1="15" x2="12" y2="23"/><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/></svg>
+        Lluvia
+      </div>
+      <div class="card-valor" style="font-size:1.3rem; text-transform:capitalize">
+        {{ ultima.estado_lluvia|default:"--" }}
+      </div>
+      <div class="card-unidad">FC-37</div>
+      {% if ultima.estado_lluvia %}
+      <div class="card-badge estado-{{ ultima.estado_lluvia }}">{{ ultima.estado_lluvia }}</div>
+      {% endif %}
+    </div>
+
+    <!-- Altitud -->
+    <div class="card">
+      <div class="card-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><polygon points="3 18 12 2 21 18 3 18"/></svg>
+        Altitud
+      </div>
+      <div class="card-valor">{{ ultima.altitud|default:"--" }}</div>
+      <div class="card-unidad">m.s.n.m · BMP180</div>
+    </div>
+
+  </div>
+
+  <!-- ── Gráficas ── -->
+  <div class="grid-graficas">
+    <div class="chart-card">
+      <h3>Temperatura y Humedad</h3>
+      <canvas id="chartTempHum" height="200"></canvas>
+    </div>
+    <div class="chart-card">
+      <h3>Luminosidad (lux)</h3>
+      <canvas id="chartLuz" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- ── Historial ── -->
+  <div class="tabla-card">
+    <div class="tabla-header">
+      <h2>Historial de Lecturas</h2>
+      <span>Últimas {{ lecturas|length }} entradas</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Temp °C</th>
+            <th>Hum %</th>
+            <th>Presión hPa</th>
+            <th>Lux</th>
+            <th>Gas %</th>
+            <th>Aire</th>
+            <th>Lluvia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in lecturas %}
+          <tr>
+            <td>{{ l.timestamp|date:"d/m H:i:s" }}</td>
+            <td>{{ l.temperatura|default:"-" }}</td>
+            <td>{{ l.humedad|default:"-" }}</td>
+            <td>{{ l.presion_local|default:"-" }}</td>
+            <td>{{ l.luminosidad|default:"-" }}</td>
+            <td>{{ l.porcentaje_gas|default:"-" }}</td>
+            <td>
+              {% if l.estado_aire %}
+              <span class="badge-tabla estado-{{ l.estado_aire }}"
+                style="background:color-mix(in srgb, currentColor 15%, transparent); color: inherit">
+                {{ l.estado_aire }}
+              </span>
+              {% else %}-{% endif %}
+            </td>
+            <td>
+              {% if l.estado_lluvia %}
+              <span class="badge-tabla estado-{{ l.estado_lluvia }}"
+                style="background:color-mix(in srgb, currentColor 15%, transparent); color: inherit">
+                {{ l.estado_lluvia }}
+              </span>
+              {% else %}-{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% else %}
+  <div style="text-align:center; padding:4rem; color:var(--muted)">
+    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" style="margin-bottom:1rem">
+      <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+    </svg>
+    <p style="font-size:1.1rem; margin-bottom:0.5rem">Sin datos aún</p>
+    <p style="font-size:0.85rem">Ejecuta <code style="color:var(--accent)">python lector_serial.py</code> para iniciar la captura</p>
+  </div>
+  {% endif %}
+
+</main>
+
+<script>
+const historico = {{ historico_json|safe }};
+
+if (historico.length > 0) {
+  const labels = historico.map(d => {
+    const f = new Date(d.timestamp);
+    return f.toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'});
+  });
+
+  const cfgBase = {
+    responsive: true,
+    plugins: { legend: { labels: { color: '#64748b', font: { family: 'Space Mono', size: 10 } } } },
+    scales: {
+      x: { ticks: { color: '#475569', font: { size: 9 } }, grid: { color: '#1f2d45' } },
+      y: { ticks: { color: '#475569', font: { size: 9 } }, grid: { color: '#1f2d45' } }
+    }
+  };
+
+  // Temp + Humedad
+  new Chart(document.getElementById('chartTempHum'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Temp °C',
+          data: historico.map(d => d.temperatura),
+          borderColor: '#f97316',
+          backgroundColor: 'rgba(249,115,22,0.1)',
+          tension: 0.4, fill: true, pointRadius: 2,
+        },
+        {
+          label: 'Humedad %',
+          data: historico.map(d => d.humedad),
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56,189,248,0.1)',
+          tension: 0.4, fill: true, pointRadius: 2,
+        }
+      ]
+    },
+    options: cfgBase
+  });
+
+  // Luminosidad
+  new Chart(document.getElementById('chartLuz'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Lux',
+        data: historico.map(d => d.luminosidad),
+        borderColor: '#fbbf24',
+        backgroundColor: 'rgba(251,191,36,0.08)',
+        tension: 0.4, fill: true, pointRadius: 2,
+      }]
+    },
+    options: cfgBase
+  });
+}
+
+// Auto-refrescar cada 10 segundos
+setTimeout(() => location.reload(), 10000);
+</script>
+
+</body>
+</html>
