@@ -25,14 +25,11 @@ from serial.tools import list_ports
 
 # ─── Configuración ───────────────────────────────────────────────────────────
 
-from dotenv import load_dotenv
-load_dotenv()
-
 BAUDRATE = 9600
-FIREBASE_URL = os.environ.get('FIREBASE_URL')
+FIREBASE_URL = 'https://estacion-33c7d-default-rtdb.firebaseio.com'
 CREDENCIALES_FIREBASE = os.path.join(
     os.path.dirname(__file__),
-    os.environ.get('FIREBASE_CREDENTIALS', 'credenciales.json')
+    'estacion-33c7d-firebase-adminsdk-fbsvc-7458615690.json'
 )
 
 # ─── Detección automática del puerto ─────────────────────────────────────────
