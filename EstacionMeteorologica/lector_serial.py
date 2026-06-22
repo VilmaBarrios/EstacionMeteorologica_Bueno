@@ -39,7 +39,7 @@ def detectar_puerto():
     puertos = list_ports.comports()
     posibles = []
 
-    print("🔎 Buscando Arduino...\n")
+    print("Buscando Arduino...\n")
     for i, puerto in enumerate(puertos):
         print(f"  {i+1}) {puerto.device} - {puerto.description}")
         if any(x in puerto.description for x in ["Arduino", "CH340", "USB Serial", "CP210", "UART"]) \
@@ -47,20 +47,20 @@ def detectar_puerto():
             posibles.append(puerto.device)
 
     if len(posibles) == 1:
-        print(f"\n✅ Arduino detectado automáticamente en {posibles[0]}")
+        print(f"\n Arduino detectado automáticamente en {posibles[0]}")
         return posibles[0]
     elif len(posibles) > 1:
-        print("\n⚠️ Se detectaron varios dispositivos posibles:")
+        print("\n Se detectaron varios dispositivos posibles:")
         for i, dev in enumerate(posibles):
             print(f"  {i+1}) {dev}")
         eleccion = input("Selecciona el número del puerto: ")
         try:
             return posibles[int(eleccion) - 1]
         except (ValueError, IndexError):
-            print("❌ Selección inválida.")
+            print(" Selección inválida.")
             return None
     else:
-        print("\n❌ No se detectó ningún Arduino automáticamente.")
+        print("\n No se detectó ningún Arduino automáticamente.")
         eleccion = input("Ingresa el puerto manualmente (ej: COM5 o /dev/ttyACM0): ").strip()
         return eleccion if eleccion else None
 
@@ -116,7 +116,7 @@ def parsear_datos(lineas):
 def guardar_sqlite(datos):
     lectura = LecturaSensor(**datos)
     lectura.save()
-    print(f"  ✅ SQLite: guardado con ID {lectura.id}")
+    print(f"   SQLite: guardado con ID {lectura.id}")
     return lectura
 
 
@@ -124,7 +124,7 @@ def guardar_firebase(datos, lectura_id):
     payload = {**datos, 'id': lectura_id, 'timestamp': datetime.now().isoformat()}
     firebase_ref.child('ultima_lectura').set(payload)
     firebase_ref.child('historial').push(payload)
-    print(f"  ✅ Firebase: datos enviados")
+    print(f"   Firebase: datos enviados")
 
 
 # ─── Loop principal ───────────────────────────────────────────────────────────
@@ -132,16 +132,16 @@ def guardar_firebase(datos, lectura_id):
 def main():
     puerto = detectar_puerto()
     if not puerto:
-        print("❌ No se pudo determinar el puerto. Conecta el Arduino e intenta de nuevo.")
+        print(" No se pudo determinar el puerto. Conecta el Arduino e intenta de nuevo.")
         sys.exit(1)
 
     print(f"\nConectando al puerto {puerto}...")
     try:
         ser = serial.Serial(puerto, BAUDRATE, timeout=10)
         time.sleep(2)
-        print("✅ Conectado al Arduino\n")
+        print(" Conectado al Arduino\n")
     except serial.SerialException as e:
-        print(f"❌ Error al abrir el puerto serial: {e}")
+        print(f" Error al abrir el puerto serial: {e}")
         print("Verifica que el Serial Monitor del IDE de Arduino esté cerrado.")
         sys.exit(1)
 
@@ -153,7 +153,7 @@ def main():
                 linea = ser.readline().decode('utf-8', errors='ignore').strip()
 
                 if linea:
-                    print(f"  📡 {linea}")
+                    print(f"   {linea}")
                     buffer.append(linea)
 
                 if len(buffer) >= 5:
@@ -161,20 +161,20 @@ def main():
                     buffer = []
 
                     if datos:
-                        print(f"\n🔄 Procesando lectura...")
+                        print(f"\n Procesando lectura...")
                         try:
                             lectura = guardar_sqlite(datos)
                             guardar_firebase(datos, lectura.id)
                         except Exception as e:
-                            print(f"  ❌ Error al guardar: {e}")
+                            print(f"   Error al guardar: {e}")
                         print()
 
         except KeyboardInterrupt:
-            print("\n🛑 Detenido por el usuario")
+            print("\n Detenido por el usuario")
             ser.close()
             break
         except Exception as e:
-            print(f"❌ Error inesperado: {e}")
+            print(f" Error inesperado: {e}")
             time.sleep(1)
 
 
